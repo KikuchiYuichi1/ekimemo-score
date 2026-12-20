@@ -82,43 +82,47 @@
       color: #fff;
       border: none;
       position: sticky;
-      top: 8px;
+      top: 4px;
       z-index: 10;
+      padding: 10px 12px;
+      margin-bottom: 10px;
     }
 
     .result-main {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 8px;
     }
 
     .result-label {
-      font-size: 0.85rem;
+      font-size: 0.7rem;
       opacity: 0.9;
     }
 
     .result-value {
-      font-size: 1.9rem;
+      font-size: 1.45rem;
       font-weight: 700;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
     }
 
     .result-sub {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 12px;
-      padding-top: 10px;
+      gap: 6px;
+      margin-top: 6px;
+      padding-top: 6px;
       border-top: 1px solid rgba(255, 255, 255, 0.25);
-      font-size: 0.8rem;
+      font-size: 0.68rem;
+      line-height: 1.25;
     }
 
     .result-sub div strong {
       display: block;
-      font-size: 0.98rem;
-      margin-top: 2px;
+      font-size: 0.85rem;
+      margin-top: 1px;
     }
 
     .grid-2 {
@@ -134,8 +138,11 @@
     }
 
     @media (max-width: 480px) {
-      .grid-2, .grid-3, .result-sub {
+      .grid-2, .grid-3 {
         grid-template-columns: 1fr;
+      }
+      .result-sub {
+        grid-template-columns: repeat(3, 1fr);
       }
     }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "ekimemo-score-v1";
+const CACHE_NAME = "ekimemo-score-v2";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
