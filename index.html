@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>駅メモ！スコア計算機</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #0f766e;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px 12px 48px;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 16px;
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      margin: 0 0 4px;
+      color: #0f172a;
+    }
+
+    header p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      margin: 0 0 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .result-card {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+      color: #fff;
+      border: none;
+      position: sticky;
+      top: 8px;
+      z-index: 10;
+    }
+
+    .result-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .result-label {
+      font-size: 0.85rem;
+      opacity: 0.9;
+    }
+
+    .result-value {
+      font-size: 1.9rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .result-sub {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.25);
+      font-size: 0.8rem;
+    }
+
+    .result-sub div strong {
+      display: block;
+      font-size: 0.98rem;
+      margin-top: 2px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .grid-2, .grid-3, .result-sub {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #374151;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .field input:focus,
+    .field select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    .hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .formula-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.8rem;
+      color: #334155;
+      margin-top: 8px;
+      overflow-x: auto;
+    }
+
+    .list-row {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .list-row input {
+      padding: 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      width: 100%;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #e5e7eb;
+      color: #1f2937;
+    }
+
+    .btn-secondary:hover {
+      background: #d1d5db;
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: var(--danger);
+    }
+
+    .btn-danger:hover {
+      background: #fecaca;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .toggle-group {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+
+    .toggle-group label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .saved-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: #fafafa;
+    }
+
+    .saved-item-info {
+      min-width: 0;
+    }
+
+    .saved-item-title {
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .saved-item-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .breakdown-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .breakdown-table th,
+    .breakdown-table td {
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .breakdown-table td:last-child,
+    .breakdown-table th:last-child {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>駅メモ！スコア計算機（検証用）</h1>
+      <p>現行レート推定式ベース / スキル・バージョンアップ・経験値→スコア変換対応（データは端末内に自動保存）</p>
+    </header>
+
+    <!-- 結果カード -->
+    <section class="card result-card" aria-live="polite">
+      <div class="result-main">
+        <div>
+          <div class="result-label">予想合計スコア</div>
+          <div class="result-value" id="totalScore">0</div>
+        </div>
+        <div style="text-align: right;">
+          <div class="result-label">駅単体 時給（基礎）</div>
+          <div style="font-size: 1.25rem; font-weight: 700;" id="baseHourly">0.0</div>
+        </div>
+      </div>
+      <div class="result-sub">
+        <div>想定時給（バフ込み）<strong id="subTotalHourly">0 pt/h</strong></div>
+        <div>想定分給（バフ込み）<strong id="subTotalPerMin">0.0 pt/分</strong></div>
+        <div>素の時給 / 分給<strong id="subBasePerMin">0 / 0.0</strong></div>
+      </div>
+      <div class="result-sub" style="margin-top: 8px; padding-top: 8px;">
+        <div>スコアUP後（リンク＋属性）<strong id="subStationScore">0</strong></div>
+        <div>経験値→スコア変換<strong id="subExpScore">0</strong></div>
+        <div>合計スコア倍率<strong id="subScoreMult">×1.00</strong></div>
+      </div>
+    </section>
+
+    <!-- 駅の基本情報 -->
+    <section class="card">
+      <h2>1. 駅データ（直近3ヶ月・ホーム数）</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label for="stationName">駅名（メモ用）</label>
+          <input type="text" id="stationName" placeholder="例：東京駅" />
+        </div>
+        <div class="field">
+          <label for="platformCount">ホーム数</label>
+          <input type="number" id="platformCount" min="1" step="1" value="1" />
+        </div>
+      </div>
+
+      <div class="toggle-group">
+        <label><input type="radio" name="aMode" value="total" checked /> 3ヶ月合計 <code>a</code> を直接入力</label>
+        <label><input type="radio" name="aMode" value="monthly" /> 月ごと（1〜3ヶ月前）を入力して合計</label>
+      </div>
+
+      <div id="aTotalWrap" class="field">
+        <label for="visitorsTotal">過去3ヶ月アクセス人数合計（今月除く） <code>a</code></label>
+        <input type="number" id="visitorsTotal" min="1" step="1" value="100" />
+      </div>
+
+      <div id="aMonthlyWrap" class="grid-3" style="display: none;">
+        <div class="field">
+          <label for="month1">先月</label>
+          <input type="number" id="month1" min="0" step="1" value="30" />
+        </div>
+        <div class="field">
+          <label for="month2">2ヶ月前</label>
+          <input type="number" id="month2" min="0" step="1" value="35" />
+        </div>
+        <div class="field">
+          <label for="month3">3ヶ月前</label>
+          <input type="number" id="month3" min="0" step="1" value="35" />
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="field">
+          <label for="hours">リンク時間（時）</label>
+          <input type="number" id="hours" min="0" step="1" value="0" />
+        </div>
+        <div class="field">
+          <label for="minutes">（分）</label>
+          <input type="number" id="minutes" min="0" max="59" step="1" value="14" />
+        </div>
+        <div class="field">
+          <label for="seconds">（秒）</label>
+          <input type="number" id="seconds" min="0" max="59" step="1" value="10" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="accessCount">累計アクセス回数（最大 1,000 回まで反映 → MAX +2,000 pt/h）</label>
+        <input type="number" id="accessCount" min="0" step="1" value="1000" />
+      </div>
+
+      <div class="field">
+        <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
+          <input type="checkbox" id="attributeMatch" checked />
+          駅とキャラの属性一致ボーナス（link score・経験値それぞれに別枠）
+        </label>
+        <div class="grid-2" style="margin-top: 8px;">
+          <div class="field" style="margin-bottom: 0;">
+            <label for="matchBonusPct">属性一致ボーナス率（%）</label>
+            <input type="number" id="matchBonusPct" min="0" step="1" value="15" />
+            <div class="hint">通常 15%（めめ選択時は自動計算）</div>
+          </div>
+          <div class="field" style="margin-bottom: 0;">
+            <label>めめ『快適☆土偶ライフ』</label>
+            <div class="toggle-group" style="margin-bottom: 2px; gap: 8px;">
+              <label><input type="radio" name="memeMode" value="0" checked /> OFF</label>
+              <label><input type="radio" name="memeMode" value="1" /> 1駅</label>
+              <label><input type="radio" name="memeMode" value="2" /> 2駅</label>
+              <label><input type="radio" name="memeMode" value="3" /> 3駅</label>
+            </div>
+            <div class="hint">15分以上リンク時・同属性駅数（上限3駅）</div>
+          </div>
+        </div>
+        <div id="memeOptions" class="field" style="display: none; margin-top: 8px; padding: 10px; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;">
+          <label for="memePerStation">めめ：1駅あたりの増加量（%・推察）</label>
+          <input type="number" id="memePerStation" min="0" step="1" value="60" />
+          <div class="hint">実測1駅=+60%(計75%) → 2駅=+120%(計135%)、3駅=+180%(計195%)（推察）</div>
+        </div>
+        <div class="hint" id="memeWarning" style="color: #b45309; display: none;">
+          ※リンク時間が15分未満のため、実ゲームではめめのスキルは発動しません
+        </div>
+        <div class="hint">※駅単体 時給 = (6×ln(a)+6.5)×(floor(a/60)+1)/ホーム数 + min(累計アクセス回数, 1000)×2</div>
+      </div>
+
+      <div class="formula-box" id="formulaPreview">
+        時給 = (6×ln(a) + 6.5) × (floor(a/60) + 1) / ホーム数 + min(アクセス回数, 1000)×2
+      </div>
+    </section>
+
+    <!-- スコアUP補正 -->
+    <section class="card">
+      <h2>
+        <span>2. バージョンアップ・スコアUPスキル</span>
+      </h2>
+      <div class="grid-2">
+        <div class="field">
+          <label style="display: inline-flex; align-items: center; gap: 6px;">
+            <input type="checkbox" id="vuEnabled" checked />
+            バージョンアップ 獲得スコアUP（%）
+          </label>
+          <input type="number" id="vuScoreUp" step="0.1" value="40" />
+          <div class="hint">例：+40% なら <code>40</code> と入力</div>
+        </div>
+        <div class="field">
+          <label for="scoreStackMode">複数スコアUPの計算方法</label>
+          <select id="scoreStackMode">
+            <option value="add">加算（例: +10% と +20% → +30%）</option>
+            <option value="mul">乗算（例: ×1.1 × 1.2 → ×1.32）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>その他スコアUP系キャラのスキル（%）</label>
+        <div id="scoreSkillsList"></div>
+        <button type="button" class="btn-secondary" id="addScoreSkillBtn">＋ スキルを追加</button>
+      </div>
+    </section>
+
+    <!-- 経験値→スコア変換 -->
+    <section class="card">
+      <h2>3. 経験値 → スコア変換スキル（雪華綺晶プリセット）</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label for="baseExp">基礎獲得経験値（基礎スコアと同一）</label>
+          <input type="number" id="baseExp" min="0" step="1" value="0" readonly style="background: #f3f4f6;" />
+          <div class="hint">駅データから計算した基礎スコアが自動で入ります</div>
+        </div>
+        <div class="field">
+          <label for="kirakishoLv">雪華綺晶『薔薇乙女第7ドール』</label>
+          <select id="kirakishoLv">
+            <option value="0">OFF（変換しない）</option>
+            <option value="0.10">Lv.1（10%変換）</option>
+            <option value="0.15">Lv.2（15%変換）</option>
+            <option value="0.20">Lv.3（20%変換）</option>
+            <option value="0.25" selected>Lv.4（25%変換）</option>
+            <option value="0.30">Lv.5（30%変換）</option>
+            <option value="0.35">Lv.6（35%変換）</option>
+            <option value="0.40">Lv.7（40%変換）</option>
+            <option value="custom">カスタム</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="expToScoreRatio">変換レート（経験値1あたりのスコア）</label>
+          <input type="number" id="expToScoreRatio" min="0" step="0.05" value="0.25" />
+          <div class="hint">例：25%変換なら <code>0.25</code></div>
+        </div>
+        <div class="field">
+          <label for="expStackMode">経験値UPの計算方法</label>
+          <select id="expStackMode">
+            <option value="add">加算（例: +150% と +20% → +170%）</option>
+            <option value="mul">乗算（例: ×2.5 × 1.2 → ×3.0）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>イベント・アイテム等の経験値UP（個別にON/OFF）</label>
+        <div class="grid-3">
+          <div class="field" style="margin-bottom: 0;">
+            <label style="display: inline-flex; align-items: center; gap: 6px;">
+              <input type="checkbox" id="expWeekendOn" checked />
+              土日等（%）
+            </label>
+            <input type="number" id="expWeekendPct" step="1" value="150" />
+            <div class="hint">2.5倍 = 150%</div>
+          </div>
+          <div class="field" style="margin-bottom: 0;">
+            <label style="display: inline-flex; align-items: center; gap: 6px;">
+              <input type="checkbox" id="expPassOn" checked />
+              定期券（%）
+            </label>
+            <input type="number" id="expPassPct" step="1" value="20" />
+            <div class="hint">1.2倍 = 20%</div>
+          </div>
+          <div class="field" style="margin-bottom: 0;">
+            <label style="display: inline-flex; align-items: center; gap: 6px;">
+              <input type="checkbox" id="expFilmOn" checked />
+              フィルム（%）
+            </label>
+            <input type="number" id="expFilmPct" step="1" value="32" />
+            <div class="hint">+32% = 32%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>その他経験値UP系キャラのスキル（%）</label>
+        <div id="expSkillsList"></div>
+        <button type="button" class="btn-secondary" id="addExpSkillBtn">＋ 経験値スキルを追加</button>
+      </div>
+
+      <div class="field">
+        <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 500;">
+          <input type="checkbox" id="applyScoreUpToExp" />
+          スコアUP倍率を「経験値→スコア変換分」にも掛ける（検証用・通常OFF）
+        </label>
+      </div>
+    </section>
+
+    <!-- 計算内訳 -->
+    <section class="card">
+      <h2>4. 計算内訳</h2>
+      <table class="breakdown-table">
+        <thead>
+          <tr>
+            <th>項目</th>
+            <th>値</th>
+          </tr>
+        </thead>
+        <tbody id="breakdownBody"></tbody>
+      </table>
+    </section>
+
+    <!-- 保存した駅一覧 -->
+    <section class="card">
+      <h2>
+        <span>5. 保存した駅データ</span>
+      </h2>
+      <div class="btn-row" style="margin-bottom: 12px;">
+        <button type="button" class="btn-primary" id="saveStationBtn">現在の設定を保存</button>
+        <button type="button" class="btn-secondary" id="exportJsonBtn">JSON書き出し</button>
+        <button type="button" class="btn-secondary" id="importJsonBtn">JSON読み込み</button>
+        <input type="file" id="importFileInput" accept="application/json" style="display: none;" />
+      </div>
+      <div id="savedList"></div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "ekimemo_score_calc_v1";
+    const DRAFT_KEY = "ekimemo_score_calc_draft_v1";
+
+    let scoreSkills = [{ name: "スコアUP例", pct: 0 }];
+    let expSkills = [{ name: "経験値UP例", pct: 0 }];
+    let savedStations = [];
+
+    const el = (id) => document.getElementById(id);
+
+    function num(id) {
+      const v = parseFloat(el(id).value);
+      return Number.isFinite(v) ? v : 0;
+    }
+
+    function fmt(n, digits = 1) {
+      if (!Number.isFinite(n)) return "0";
+      return n.toLocaleString("ja-JP", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+    }
+
+    function renderSkillList(containerId, list, onChange) {
+      const wrap = el(containerId);
+      wrap.innerHTML = "";
+      list.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "list-row";
+
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.placeholder = "キャラ・スキル名";
+        nameInput.value = item.name;
+        nameInput.addEventListener("input", () => {
+          item.name = nameInput.value;
+          onChange();
+        });
+
+        const pctInput = document.createElement("input");
+        pctInput.type = "number";
+        pctInput.step = "0.1";
+        pctInput.placeholder = "%";
+        pctInput.value = item.pct;
+        pctInput.addEventListener("input", () => {
+          item.pct = parseFloat(pctInput.value) || 0;
+          onChange();
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger";
+        delBtn.textContent = "削除";
+        delBtn.addEventListener("click", () => {
+          list.splice(idx, 1);
+          renderSkillList(containerId, list, onChange);
+          onChange();
+        });
+
+        row.appendChild(nameInput);
+        row.appendChild(pctInput);
+        row.appendChild(delBtn);
+        wrap.appendChild(row);
+      });
+    }
+
+    function calcMultiplier(pcts, mode) {
+      if (mode === "mul") {
+        return pcts.reduce((acc, p) => acc * (1 + p / 100), 1);
+      }
+      const sum = pcts.reduce((acc, p) => acc + p, 0);
+      return 1 + sum / 100;
+    }
+
+    function getAMode() {
+      return document.querySelector('input[name="aMode"]:checked').value;
+    }
+
+    function getVisitorsA() {
+      if (getAMode() === "monthly") {
+        return Math.max(0, num("month1") + num("month2") + num("month3"));
+      }
+      return Math.max(0, num("visitorsTotal"));
+    }
+
+    function getCurrentState() {
+      return {
+        stationName: el("stationName").value.trim(),
+        platformCount: Math.max(1, num("platformCount") || 1),
+        aMode: getAMode(),
+        visitorsTotal: num("visitorsTotal"),
+        month1: num("month1"),
+        month2: num("month2"),
+        month3: num("month3"),
+        hours: Math.max(0, num("hours")),
+        minutes: Math.max(0, num("minutes")),
+        seconds: Math.max(0, num("seconds")),
+        accessCount: Math.max(0, num("accessCount")),
+        attributeMatch: el("attributeMatch").checked,
+        matchBonusPct: Math.max(0, num("matchBonusPct")),
+        memeMode: Number(document.querySelector('input[name="memeMode"]:checked')?.value || 0),
+        memePerStation: Math.max(0, num("memePerStation")),
+        vuEnabled: el("vuEnabled").checked,
+        vuScoreUp: num("vuScoreUp"),
+        scoreStackMode: el("scoreStackMode").value,
+        scoreSkills: scoreSkills.map((s) => ({ name: s.name, pct: s.pct })),
+        kirakishoLv: el("kirakishoLv").value,
+        expToScoreRatio: Math.max(0, num("expToScoreRatio")),
+        expWeekendOn: el("expWeekendOn").checked,
+        expWeekendPct: num("expWeekendPct"),
+        expPassOn: el("expPassOn").checked,
+        expPassPct: num("expPassPct"),
+        expFilmOn: el("expFilmOn").checked,
+        expFilmPct: num("expFilmPct"),
+        expStackMode: el("expStackMode").value,
+        expSkills: expSkills.map((s) => ({ name: s.name, pct: s.pct })),
+        applyScoreUpToExp: el("applyScoreUpToExp").checked,
+      };
+    }
+
+    function applyState(state) {
+      el("stationName").value = state.stationName ?? "";
+      el("platformCount").value = state.platformCount ?? 1;
+      const mode = state.aMode === "monthly" ? "monthly" : "total";
+      document.querySelector(`input[name="aMode"][value="${mode}"]`).checked = true;
+      toggleAModeUI();
+      el("visitorsTotal").value = state.visitorsTotal ?? 100;
+      el("month1").value = state.month1 ?? 30;
+      el("month2").value = state.month2 ?? 35;
+      el("month3").value = state.month3 ?? 35;
+      el("hours").value = state.hours ?? 0;
+      el("minutes").value = state.minutes ?? 14;
+      el("seconds").value = state.seconds ?? 10;
+      el("accessCount").value = state.accessCount ?? 1000;
+      el("attributeMatch").checked = state.attributeMatch !== undefined ? Boolean(state.attributeMatch) : true;
+      el("matchBonusPct").value = state.matchBonusPct ?? 15;
+      const mMode = state.memeMode ?? (state.memeEnabled ? (state.memeStations ?? 1) : 0);
+      const memeRadio = document.querySelector(`input[name="memeMode"][value="${mMode}"]`);
+      if (memeRadio) memeRadio.checked = true;
+      el("memePerStation").value = state.memePerStation ?? 60;
+      el("memeOptions").style.display = Number(mMode) > 0 ? "block" : "none";
+      el("vuEnabled").checked = state.vuEnabled !== undefined ? Boolean(state.vuEnabled) : true;
+      el("vuScoreUp").value = state.vuScoreUp ?? 40;
+      el("scoreStackMode").value = state.scoreStackMode ?? "add";
+      scoreSkills = Array.isArray(state.scoreSkills) ? state.scoreSkills.map((s) => ({ ...s })) : [];
+      el("kirakishoLv").value = state.kirakishoLv ?? "0.25";
+      el("expToScoreRatio").value = state.expToScoreRatio ?? 0.25;
+      el("expWeekendOn").checked = state.expWeekendOn !== undefined ? Boolean(state.expWeekendOn) : true;
+      el("expWeekendPct").value = state.expWeekendPct ?? 150;
+      el("expPassOn").checked = state.expPassOn !== undefined ? Boolean(state.expPassOn) : true;
+      el("expPassPct").value = state.expPassPct ?? 20;
+      el("expFilmOn").checked = state.expFilmOn !== undefined ? Boolean(state.expFilmOn) : true;
+      el("expFilmPct").value = state.expFilmPct ?? 32;
+      el("expStackMode").value = state.expStackMode ?? "add";
+      expSkills = Array.isArray(state.expSkills) ? state.expSkills.map((s) => ({ ...s })) : [];
+      el("applyScoreUpToExp").checked = Boolean(state.applyScoreUpToExp);
+
+      renderSkillList("scoreSkillsList", scoreSkills, calculate);
+      renderSkillList("expSkillsList", expSkills, calculate);
+      calculate();
+    }
+
+    function toggleAModeUI() {
+      const isMonthly = getAMode() === "monthly";
+      el("aTotalWrap").style.display = isMonthly ? "none" : "block";
+      el("aMonthlyWrap").style.display = isMonthly ? "grid" : "none";
+    }
+
+    function calculate() {
+      const a = getVisitorsA();
+      const platforms = Math.max(1, num("platformCount") || 1);
+      const totalSeconds = Math.max(0, num("hours") * 3600 + num("minutes") * 60 + num("seconds"));
+      const hours = totalSeconds / 3600;
+      const accessCount = Math.max(0, num("accessCount"));
+
+      const lnTerm = a > 0 ? 6 * Math.log(a) + 6.5 : 0;
+      const tier = Math.floor(a / 60) + 1;
+      const effectiveAccess = Math.min(accessCount, 1000);
+      const accessScoreRaw = effectiveAccess * 2;
+      const baseHourly = a > 0 ? (lnTerm * tier) / platforms + accessScoreRaw : accessScoreRaw;
+
+      // 素の駅リンクスコア S (= 基礎経験値)
+      const rawStationScore = baseHourly * hours;
+      const memeStations = Number(document.querySelector('input[name="memeMode"]:checked')?.value || 0);
+      const memeOn = memeStations > 0;
+      el("memeOptions").style.display = memeOn ? "block" : "none";
+
+      let effectiveMatchBonusPct = Math.max(0, num("matchBonusPct"));
+      const isUnder15m = totalSeconds < 15 * 60;
+      el("memeWarning").style.display = memeOn && isUnder15m ? "block" : "none";
+
+      if (memeOn) {
+        const perSt = Math.max(0, num("memePerStation"));
+        const bonusAdd = isUnder15m ? 0 : memeStations * perSt;
+        effectiveMatchBonusPct = 15 + bonusAdd;
+        el("matchBonusPct").value = effectiveMatchBonusPct;
+      }
+
+      const matchPct = el("attributeMatch").checked ? effectiveMatchBonusPct / 100 : 0;
+      const attrMult = 1 + matchPct;
+
+      // link score = S × (1 + VU% + スコアUPスキル%)
+      const vuPct = el("vuEnabled").checked ? num("vuScoreUp") : 0;
+      const scorePcts = [vuPct, ...scoreSkills.map((s) => s.pct)];
+      const scoreMult = calcMultiplier(scorePcts, el("scoreStackMode").value);
+      const linkScore = rawStationScore * scoreMult;
+
+      // match bonus = link score × 属性一致ボーナス率（通常 15%、めめ等で上昇）
+      const matchBonus = linkScore * matchPct;
+      const stationScoreWithMult = linkScore + matchBonus;
+
+      // 基礎経験値は S と同一
+      const baseExp = rawStationScore;
+      el("baseExp").value = Math.round(baseExp * 10) / 10;
+
+      // 獲得経験値 = S × 属性一致(1+match%) × (1 + 土日% + 定期券% + フィルム% + 経験値スキル%) ※加算
+      const expPcts = [
+        el("expWeekendOn").checked ? num("expWeekendPct") : 0,
+        el("expPassOn").checked ? num("expPassPct") : 0,
+        el("expFilmOn").checked ? num("expFilmPct") : 0,
+        ...expSkills.map((s) => s.pct),
+      ];
+      const expMult = calcMultiplier(expPcts, el("expStackMode").value);
+      const totalExp = baseExp * attrMult * expMult;
+      const expRatio = Math.max(0, num("expToScoreRatio"));
+      const expConvertedRaw = totalExp * expRatio;
+      const expConvertedScore = el("applyScoreUpToExp").checked
+        ? expConvertedRaw * scoreMult
+        : expConvertedRaw;
+
+      const totalScore = stationScoreWithMult + expConvertedScore;
+
+      // リンクしなくても分かる想定時給・分給（1時間あたり計算）
+      const oneHourLink = baseHourly * scoreMult;
+      const oneHourMatch = oneHourLink * matchPct;
+      const oneHourExp = baseHourly * attrMult * expMult * expRatio;
+      const oneHourExpFinal = el("applyScoreUpToExp").checked
+        ? oneHourExp * scoreMult
+        : oneHourExp;
+      const totalHourly = oneHourLink + oneHourMatch + oneHourExpFinal;
+      const totalPerMin = totalHourly / 60;
+      const basePerMin = baseHourly / 60;
+
+      el("totalScore").textContent = fmt(totalScore, 0);
+      el("baseHourly").textContent = fmt(baseHourly, 2);
+      el("subTotalHourly").textContent = `${fmt(totalHourly, 0)} pt/h`;
+      el("subTotalPerMin").textContent = `${fmt(totalPerMin, 1)} pt/分`;
+      el("subBasePerMin").textContent = `${fmt(baseHourly, 0)} / ${fmt(basePerMin, 1)}`;
+      el("subStationScore").textContent = fmt(stationScoreWithMult, 0);
+      el("subExpScore").textContent = fmt(expConvertedScore, 0);
+      el("subScoreMult").textContent = `×${scoreMult.toFixed(2)}`;
+
+      el("formulaPreview").textContent =
+        a > 0
+          ? `a=${a}, floor(a/60)+1=${tier}, (6×ln(${a})+6.5)=${lnTerm.toFixed(2)}, +アクセス${accessScoreRaw}(上限1000回) → 時給 = ${baseHourly.toFixed(2)}`
+          : "a に 1 以上の数値を入力してください（ln(a) 計算のため）";
+
+      const rows = [
+        ["過去3ヶ月アクセス人数合計 (a)", `${a} 人`],
+        ["段階係数 floor(a/60) + 1", `${tier}`],
+        ["アクセス加算（上限1000回×2）", `+${accessScoreRaw} pt/h`],
+        ["駅単体 時給 / 分給（素）", `${fmt(baseHourly, 2)} pt/h / ${fmt(basePerMin, 2)} pt/分`],
+        ["想定 時給 / 分給（全バフ込み）", `${fmt(totalHourly, 1)} pt/h / ${fmt(totalPerMin, 2)} pt/分`],
+        ["素の駅リンクスコア (S) / 基礎経験値", `${fmt(rawStationScore, 1)}`],
+        ["スコアUP倍率（VU＋スキル）", `×${scoreMult.toFixed(3)}`],
+        ["link score（S × スコアUP）", `${fmt(linkScore, 1)} pt`],
+        ["match bonus（属性一致 +15%）", `${fmt(matchBonus, 1)} pt`],
+        ["経験値UP倍率（イベント＋スキル）", `×${expMult.toFixed(3)}（属性一致 ×${attrMult.toFixed(2)}）`],
+        ["補正後の獲得経験値", `${fmt(totalExp, 1)} exp`],
+        ["exp bonus（経験値→スコア変換）", `${fmt(expConvertedScore, 1)} pt`],
+        ["合計予想スコア (total score)", `${fmt(totalScore, 1)} pt`],
+      ];
+
+      el("breakdownBody").innerHTML = rows
+        .map(([k, v]) => `<tr><td>${k}</td><td><strong>${v}</strong></td></tr>`)
+        .join("");
+
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(getCurrentState()));
+      } catch (_) {}
+    }
+
+    function renderSavedList() {
+      const wrap = el("savedList");
+      if (!savedStations.length) {
+        wrap.innerHTML = `<div class="hint">まだ保存された駅はありません。「現在の設定を保存」を押すとここに一覧表示されます。</div>`;
+        return;
+      }
+      wrap.innerHTML = "";
+      savedStations.forEach((entry, idx) => {
+        const div = document.createElement("div");
+        div.className = "saved-item";
+
+        const info = document.createElement("div");
+        info.className = "saved-item-info";
+        const name = entry.stationName || `無題の駅 #${idx + 1}`;
+        const aVal = entry.aMode === "monthly"
+          ? (entry.month1 || 0) + (entry.month2 || 0) + (entry.month3 || 0)
+          : entry.visitorsTotal || 0;
+        info.innerHTML = `
+          <div class="saved-item-title">${name}</div>
+          <div class="saved-item-meta">a=${aVal} / ホーム${entry.platformCount} / ${entry.hours}h</div>
+        `;
+
+        const btns = document.createElement("div");
+        btns.style.display = "flex";
+        btns.style.gap = "6px";
+
+        const loadBtn = document.createElement("button");
+        loadBtn.type = "button";
+        loadBtn.className = "btn-primary";
+        loadBtn.textContent = "読込";
+        loadBtn.addEventListener("click", () => applyState(entry));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger";
+        delBtn.textContent = "削除";
+        delBtn.addEventListener("click", () => {
+          savedStations.splice(idx, 1);
+          persistSaved();
+          renderSavedList();
+        });
+
+        btns.appendChild(loadBtn);
+        btns.appendChild(delBtn);
+        div.appendChild(info);
+        div.appendChild(btns);
+        wrap.appendChild(div);
+      });
+    }
+
+    function persistSaved() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedStations));
+      } catch (_) {}
+    }
+
+    // Event bindings
+    document.querySelectorAll('input[name="aMode"]').forEach((r) => {
+      r.addEventListener("change", () => {
+        toggleAModeUI();
+        calculate();
+      });
+    });
+
+    document.querySelectorAll('input[name="memeMode"]').forEach((r) => {
+      r.addEventListener("change", () => {
+        if (r.checked && r.value === "0") {
+          el("matchBonusPct").value = 15;
+        }
+        calculate();
+      });
+    });
+
+    el("kirakishoLv").addEventListener("change", () => {
+      const val = el("kirakishoLv").value;
+      if (val !== "custom") {
+        el("expToScoreRatio").value = val;
+      }
+      calculate();
+    });
+
+    el("expToScoreRatio").addEventListener("input", () => {
+      el("kirakishoLv").value = "custom";
+    });
+
+    [
+      "stationName", "platformCount", "visitorsTotal", "month1", "month2", "month3",
+      "hours", "minutes", "seconds", "accessCount", "attributeMatch", "matchBonusPct",
+      "memePerStation", "vuEnabled", "vuScoreUp", "scoreStackMode",
+      "expToScoreRatio", "expWeekendOn", "expWeekendPct", "expPassOn", "expPassPct",
+      "expFilmOn", "expFilmPct", "expStackMode", "applyScoreUpToExp",
+    ].forEach((id) => {
+      el(id).addEventListener("input", calculate);
+      el(id).addEventListener("change", calculate);
+    });
+
+    el("addScoreSkillBtn").addEventListener("click", () => {
+      scoreSkills.push({ name: "", pct: 0 });
+      renderSkillList("scoreSkillsList", scoreSkills, calculate);
+      calculate();
+    });
+
+    el("addExpSkillBtn").addEventListener("click", () => {
+      expSkills.push({ name: "", pct: 0 });
+      renderSkillList("expSkillsList", expSkills, calculate);
+      calculate();
+    });
+
+    el("saveStationBtn").addEventListener("click", () => {
+      const state = getCurrentState();
+      savedStations.unshift(state);
+      persistSaved();
+      renderSavedList();
+    });
+
+    el("exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(savedStations, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ekimemo_stations.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    el("importJsonBtn").addEventListener("click", () => el("importFileInput").click());
+    el("importFileInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data)) {
+            savedStations = data;
+            persistSaved();
+            renderSavedList();
+          } else {
+            alert("JSON形式が正しくありません（配列形式が必要です）。");
+          }
+        } catch (_) {
+          alert("JSONの読み込みに失敗しました。");
+        }
+        e.target.value = "";
+      };
+      reader.readAsText(file);
+    });
+
+    // Init
+    try {
+      const rawSaved = localStorage.getItem(STORAGE_KEY);
+      if (rawSaved) savedStations = JSON.parse(rawSaved) || [];
+    } catch (_) {}
+
+    try {
+      const rawDraft = localStorage.getItem(DRAFT_KEY);
+      if (rawDraft) {
+        applyState(JSON.parse(rawDraft));
+      } else {
+        renderSkillList("scoreSkillsList", scoreSkills, calculate);
+        renderSkillList("expSkillsList", expSkills, calculate);
+        calculate();
+      }
+    } catch (_) {
+      renderSkillList("scoreSkillsList", scoreSkills, calculate);
+      renderSkillList("expSkillsList", expSkills, calculate);
+      calculate();
+    }
+
+    renderSavedList();
+
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "駅メモ！スコア計算機",
+  "short_name": "駅メモ計算",
+  "description": "駅メモ！のリンクスコア・経験値変換・想定時給を計算できるツール",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#2563eb",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
