@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>駅メモ スクショOCR テスト</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --border: #e5e7eb;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px 12px 48px;
+      line-height: 1.5;
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; }
+    .sub { font-size: 0.82rem; color: var(--muted); margin: 0 0 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card h2 {
+      font-size: 0.96rem;
+      margin: 0 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sub {
+      background: #e5e7eb;
+      color: #1f2937;
+    }
+    label.opt {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .progress-wrap {
+      margin-top: 10px;
+      font-size: 0.84rem;
+      color: #334155;
+    }
+    progress { width: 100%; height: 10px; margin-top: 4px; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    .result-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.9rem;
+    }
+    .result-box strong { color: #1e3a8a; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: left; }
+    td:last-child, th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin: 0;
+    }
+    img#preview {
+      max-width: 100%;
+      max-height: 420px;
+      display: block;
+      margin: 8px auto 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .hint { font-size: 0.76rem; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>駅メモ スクショOCR テスト（Tesseract.js）</h1>
+    <p class="sub">駅データ画面のスクショを選択して、ブラウザ内だけで数字を読み取れるか試します（初回のみOCRデータ読み込みでネット通信が発生）。</p>
+
+    <section class="card">
+      <h2>1. 画像を選択して実行</h2>
+      <div class="controls">
+        <input type="file" id="fileInput" accept="image/*" />
+        <button type="button" class="btn" id="runBtn" disabled>OCRを実行</button>
+      </div>
+      <div class="controls" style="margin-top: 10px;">
+        <label class="opt">
+          <input type="checkbox" id="digitsOnly" checked />
+          数字・記号のみモード（<code>0-9,-</code>）
+        </label>
+        <label class="opt">
+          <input type="checkbox" id="preprocess" checked />
+          グレースケール＋コントラスト強調
+        </label>
+        <label class="opt">
+          <input type="checkbox" id="showProcessed" />
+          処理後の画像を表示
+        </label>
+      </div>
+      <div class="progress-wrap">
+        <div id="statusText">画像を選択してください。</div>
+        <progress id="progressBar" value="0" max="100"></progress>
+      </div>
+      <img id="preview" alt="プレビュー" style="display: none;" />
+      <canvas id="workCanvas" style="display: none;"></canvas>
+      <div class="hint">※スクショは端末内でのみ処理され、外部サーバーには送信されません。</div>
+    </section>
+
+    <section class="card">
+      <h2>2. 抽出結果（推定）</h2>
+      <div class="grid-2" style="margin-bottom: 10px;">
+        <div class="result-box">
+          ホーム数（<code>1-x</code>）: <strong id="outPlatforms">-</strong><br />
+          累計アクセス回数: <strong id="outAccess">-</strong>
+        </div>
+        <div class="result-box">
+          累計訪問人数: <strong id="outTotalVisitors">-</strong><br />
+          過去3ヶ月合計 (a): <strong id="outSum3">-</strong>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>候補（下から順に）</th><th>抽出値</th></tr>
+        </thead>
+        <tbody id="outMonthlyBody">
+          <tr><td colspan="2" style="color: var(--muted);">まだ実行していません</td></tr>
+        </tbody>
+      </table>
+      <div class="hint">※数値が2桁以上〜7桁未満のものを候補として上から抽出し、最後のまとまりを訪問人数として仮判定しています。</div>
+    </section>
+
+    <section class="card">
+      <h2>3. 認識した生テキスト</h2>
+      <pre id="rawText">（ここにOCRの生テキストが表示されます）</pre>
+    </section>
+  </div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    let selectedFile = null;
+    let originalImgUrl = null;
+
+    el("fileInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      selectedFile = file;
+      if (originalImgUrl) URL.revokeObjectURL(originalImgUrl);
+      originalImgUrl = URL.createObjectURL(file);
+      el("preview").src = originalImgUrl;
+      el("preview").style.display = "block";
+      el("runBtn").disabled = false;
+      el("statusText").textContent = `選択済み: ${file.name}`;
+      el("progressBar").value = 0;
+    });
+
+    async function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+
+    function preprocessImage(img) {
+      const canvas = el("workCanvas");
+      const maxWidth = 1400;
+      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        // 白背景の薄いグレー文字を少し濃くする簡易コントラスト強調
+        let v = (gray - 128) * 1.65 + 128;
+        if (v < 0) v = 0;
+        if (v > 255) v = 255;
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      return canvas;
+    }
+
+    function parseOcrText(text) {
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+      // ホーム数 (例: 1-4, 1-3)
+      let platforms = null;
+      for (const l of lines) {
+        const m = l.match(/(?:^|\s)1\s*[-–—]\s*(\d{1,2})(?:\s|$)/);
+        if (m) {
+          platforms = Number(m[1]);
+          break;
+        }
+      }
+
+      // 数値トークンをすべて抽出（カンマ区切り数値優先）
+      const nums = [];
+      for (const l of lines) {
+        const cleaned = l.replace(/[Oo〇ロ]/g, "0");
+        const matches = cleaned.match(/\d{1,3}(?:,\d{3})+|\d{2,7}/g);
+        if (matches) {
+          matches.forEach((raw) => {
+            const val = Number(raw.replace(/,/g, ""));
+            if (Number.isFinite(val)) nums.push({ raw, val, line: l });
+          });
+        }
+      }
+
+      // 累計アクセス回数（通常、1つ目の大きな数値やカンマ付き）
+      // 訪問人数（通常、最後の方にある最大の数値 + その下に並ぶ4つの月次人数）
+      let totalVisitors = null;
+      let monthly = [];
+      let totalAccess = null;
+
+      // 「5桁以上の最大の数値」のうち後ろ側にあるものを累計訪問人数として探す
+      const bigNums = nums
+        .map((n, idx) => ({ ...n, idx }))
+        .filter((n) => n.raw.includes(",") || n.val >= 1000);
+
+      if (bigNums.length >= 2) {
+        // 最後の大きなブロックの前に累計訪問人数があるケース（駅メモの並び）
+        // 例: [80992, 797, 1322, 1401, 132768, 4485, 7245, 6935, 6885]
+        const visitorCandidates = nums.filter((n) => n.val >= 10000);
+        if (visitorCandidates.length >= 2) {
+          totalAccess = visitorCandidates[0].val;
+          totalVisitors = visitorCandidates[visitorCandidates.length - 1].val;
+        } else if (bigNums.length >= 1) {
+          totalAccess = bigNums[0].val;
+          totalVisitors = bigNums[bigNums.length - 1].val;
+        }
+
+        // 累計訪問人数の直後に並ぶ 3〜4 個の数値を月次人数候補にする
+        const tvIdx = nums.findLastIndex((n) => n.val === totalVisitors);
+        if (tvIdx >= 0) {
+          monthly = nums.slice(tvIdx + 1, tvIdx + 5).map((n) => n.val);
+        }
+      }
+
+      return { platforms, totalAccess, totalVisitors, monthly };
+    }
+
+    el("runBtn").addEventListener("click", async () => {
+      if (!selectedFile) return;
+      el("runBtn").disabled = true;
+      el("statusText").textContent = "準備中...";
+      el("progressBar").value = 0;
+
+      const t0 = performance.now();
+      try {
+        const img = await loadImage(originalImgUrl);
+        let target = originalImgUrl;
+
+        if (el("preprocess").checked) {
+          const canvas = preprocessImage(img);
+          target = canvas;
+          if (el("showProcessed").checked) {
+            el("preview").src = canvas.toDataURL("image/png");
+          } else {
+            el("preview").src = originalImgUrl;
+          }
+        } else {
+          el("preview").src = originalImgUrl;
+        }
+
+        const params = el("digitsOnly").checked
+          ? { tessedit_char_whitelist: "0123456789,-:./ " }
+          : {};
+
+        const worker = await Tesseract.createWorker("eng", 1, {
+          logger: (m) => {
+            if (m.status) {
+              const pct = Math.round((m.progress || 0) * 100);
+              el("statusText").textContent = `${m.status} (${pct}%)`;
+              el("progressBar").value = pct;
+            }
+          },
+        });
+        await worker.setParameters(params);
+        const { data } = await worker.recognize(target);
+        await worker.terminate();
+
+        const sec = ((performance.now() - t0) / 1000).toFixed(1);
+        el("statusText").textContent = `完了！（処理時間: ${sec} 秒）`;
+        el("progressBar").value = 100;
+        el("rawText").textContent = data.text || "（テキストが検出されませんでした）";
+
+        const parsed = parseOcrText(data.text || "");
+        el("outPlatforms").textContent = parsed.platforms ?? "検出できず";
+        el("outAccess").textContent = parsed.totalAccess !== null ? parsed.totalAccess.toLocaleString("ja-JP") : "検出できず";
+        el("outTotalVisitors").textContent = parsed.totalVisitors !== null ? parsed.totalVisitors.toLocaleString("ja-JP") : "検出できず";
+
+        if (parsed.monthly.length >= 4) {
+          const past3 = parsed.monthly.slice(1, 4);
+          const sum3 = past3.reduce((a, b) => a + b, 0);
+          el("outSum3").textContent = sum3.toLocaleString("ja-JP");
+          const labels = ["今月（除外）", "1ヶ月前", "2ヶ月前", "3ヶ月前"];
+          el("outMonthlyBody").innerHTML = parsed.monthly
+            .map((v, i) => `<tr><td>${labels[i] || `行${i + 1}`}</td><td><strong>${v.toLocaleString("ja-JP")}</strong></td></tr>`)
+            .join("");
+        } else if (parsed.monthly.length > 0) {
+          el("outSum3").textContent = "-";
+          el("outMonthlyBody").innerHTML = parsed.monthly
+            .map((v, i) => `<tr><td>候補 ${i + 1}</td><td><strong>${v.toLocaleString("ja-JP")}</strong></td></tr>`)
+            .join("");
+        } else {
+          el("outSum3").textContent = "-";
+          el("outMonthlyBody").innerHTML = `<tr><td colspan="2" style="color: var(--muted);">月次人数を特定できませんでした（生テキストを確認してください）</td></tr>`;
+        }
+      } catch (err) {
+        console.error(err);
+        el("statusText").textContent = `エラー: ${err.message || err}`;
+      } finally {
+        el("runBtn").disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
