@@ -8,6 +8,7 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon.svg" />
   <title>駅メモ！スコア計算機</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
       --bg: #f4f6fa;
@@ -295,6 +296,117 @@
       color: var(--muted);
     }
 
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+
+    .nav-tab {
+      background: transparent;
+      color: #475569;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .nav-tab.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+    }
+
+    .buff-row {
+      display: grid;
+      grid-template-columns: auto 1.5fr 0.9fr auto;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .buff-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+    }
+
+    .buff-row input[type="text"],
+    .buff-row input[type="number"] {
+      padding: 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      width: 100%;
+    }
+
+    .buff-row.is-off input[type="text"],
+    .buff-row.is-off input[type="number"] {
+      opacity: 0.5;
+      background: #f3f4f6;
+    }
+
+    .saved-group-header {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: #eff6ff;
+      padding: 4px 10px;
+      border-radius: 6px;
+      margin: 12px 0 6px;
+    }
+
+    .save-toast {
+      font-size: 0.82rem;
+      color: var(--accent);
+      font-weight: 600;
+      margin-left: 6px;
+    }
+
+    .ocr-box {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
+    .ocr-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ocr-status {
+      font-size: 0.78rem;
+      color: #0c4a6e;
+      margin-top: 6px;
+    }
+
+    .ocr-box progress {
+      width: 100%;
+      height: 8px;
+      margin-top: 4px;
+    }
+
+    .ocr-settings {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: #334155;
+    }
+
+    .ocr-settings summary {
+      cursor: pointer;
+      color: #0369a1;
+      font-weight: 600;
+    }
+
     .breakdown-table {
       width: 100%;
       border-collapse: collapse;
@@ -322,6 +434,12 @@
       <p>現行レート推定式ベース / スキル・バージョンアップ・経験値→スコア変換対応（データは端末内に自動保存）</p>
     </header>
 
+    <nav class="nav-tabs" role="tablist">
+      <button type="button" class="nav-tab active" id="tabCalcBtn" role="tab" aria-selected="true">計算</button>
+      <button type="button" class="nav-tab" id="tabSavedBtn" role="tab" aria-selected="false">保存一覧 (<span id="savedCountBadge">0</span>)</button>
+    </nav>
+
+    <div id="pageCalc">
     <!-- 結果カード -->
     <section class="card result-card" aria-live="polite">
       <div class="result-main">
@@ -349,10 +467,36 @@
     <!-- 駅の基本情報 -->
     <section class="card">
       <h2>1. 駅データ（直近3ヶ月・ホーム数）</h2>
-      <div class="grid-2">
+      <div class="ocr-box">
+        <div class="ocr-header">
+          <div style="font-size: 0.84rem; font-weight: 700; color: #0c4a6e;">📷 スクショから自動入力（実験）</div>
+          <button type="button" class="btn-primary" id="ocrPickBtn" style="padding: 6px 10px; font-size: 0.8rem;">画像を選んで読み取る</button>
+          <input type="file" id="ocrFileInput" accept="image/*" style="display: none;" />
+        </div>
+        <div class="ocr-status" id="ocrStatus">駅データ画面のスクショを選ぶと、ホーム数・アクセス回数・直近3ヶ月の訪問人数を自動入力します。</div>
+        <progress id="ocrProgress" value="0" max="100" style="display: none;"></progress>
+        <details class="ocr-settings">
+          <summary>読み取り調整（うまく読めないとき）</summary>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px;">
+            <label style="display: inline-flex; align-items: center; gap: 4px;">
+              <input type="checkbox" id="ocrPreprocess" checked /> 薄い文字を濃くする
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 4px;">
+              しきい値:
+              <input type="number" id="ocrThreshold" min="140" max="250" value="200" style="width: 64px; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+            </label>
+          </div>
+        </details>
+        <canvas id="ocrWorkCanvas" style="display: none;"></canvas>
+      </div>
+      <div class="grid-3">
         <div class="field">
           <label for="stationName">駅名（メモ用）</label>
           <input type="text" id="stationName" placeholder="例：東京駅" />
+        </div>
+        <div class="field">
+          <label for="targetMonth">対象月（保存・並べ替え用）</label>
+          <input type="month" id="targetMonth" />
         </div>
         <div class="field">
           <label for="platformCount">ホーム数</label>
@@ -514,39 +658,10 @@
       </div>
 
       <div class="field">
-        <label>イベント・アイテム等の経験値UP（個別にON/OFF）</label>
-        <div class="grid-3">
-          <div class="field" style="margin-bottom: 0;">
-            <label style="display: inline-flex; align-items: center; gap: 6px;">
-              <input type="checkbox" id="expWeekendOn" checked />
-              土日等（%）
-            </label>
-            <input type="number" id="expWeekendPct" step="1" value="150" />
-            <div class="hint">2.5倍 = 150%</div>
-          </div>
-          <div class="field" style="margin-bottom: 0;">
-            <label style="display: inline-flex; align-items: center; gap: 6px;">
-              <input type="checkbox" id="expPassOn" checked />
-              定期券（%）
-            </label>
-            <input type="number" id="expPassPct" step="1" value="20" />
-            <div class="hint">1.2倍 = 20%</div>
-          </div>
-          <div class="field" style="margin-bottom: 0;">
-            <label style="display: inline-flex; align-items: center; gap: 6px;">
-              <input type="checkbox" id="expFilmOn" checked />
-              フィルム（%）
-            </label>
-            <input type="number" id="expFilmPct" step="1" value="32" />
-            <div class="hint">+32% = 32%</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>その他経験値UP系キャラのスキル（%）</label>
-        <div id="expSkillsList"></div>
-        <button type="button" class="btn-secondary" id="addExpSkillBtn">＋ 経験値スキルを追加</button>
+        <label>経験値バフ一覧（イベント・アイテム・キャラを自由に追加・削除・ON/OFF）</label>
+        <div id="expBuffsList"></div>
+        <button type="button" class="btn-secondary" id="addExpBuffBtn">＋ 経験値バフを追加</button>
+        <div class="hint">例：土日 <code>150</code>%（2.5倍）、定期券 <code>20</code>%（1.2倍）、フィルム <code>32</code>%</div>
       </div>
 
       <div class="field">
@@ -571,28 +686,100 @@
       </table>
     </section>
 
-    <!-- 保存した駅一覧 -->
+    <!-- 保存アクション（計算ページ下部） -->
     <section class="card">
-      <h2>
-        <span>5. 保存した駅データ</span>
-      </h2>
-      <div class="btn-row" style="margin-bottom: 12px;">
+      <div class="btn-row" style="margin-top: 0; align-items: center;">
         <button type="button" class="btn-primary" id="saveStationBtn">現在の設定を保存</button>
-        <button type="button" class="btn-secondary" id="exportJsonBtn">JSON書き出し</button>
-        <button type="button" class="btn-secondary" id="importJsonBtn">JSON読み込み</button>
-        <input type="file" id="importFileInput" accept="application/json" style="display: none;" />
+        <button type="button" class="btn-secondary" id="goSavedBtn">保存一覧を見る</button>
+        <span class="save-toast" id="saveToast"></span>
       </div>
-      <div id="savedList"></div>
     </section>
+    </div>
+
+    <!-- 保存一覧（別ページ） -->
+    <div id="pageSaved" style="display: none;">
+      <section class="card">
+        <h2>
+          <span>保存した駅データ一覧</span>
+          <button type="button" class="btn-secondary" id="backCalcBtn" style="padding: 6px 10px; font-size: 0.8rem;">← 計算に戻る</button>
+        </h2>
+
+        <div class="grid-2" style="margin-bottom: 8px;">
+          <div class="field" style="margin-bottom: 0;">
+            <label for="savedSortMode">並べ替え</label>
+            <select id="savedSortMode">
+              <option value="savedDesc">保存順（新しい順）</option>
+              <option value="monthDesc">月別（新しい順）</option>
+              <option value="monthAsc">月別（古い順）</option>
+              <option value="stationAsc">駅名順</option>
+              <option value="hourlyDesc">素の時給（高い順）</option>
+            </select>
+          </div>
+          <div class="field" style="margin-bottom: 0;">
+            <label for="savedMonthFilter">月で絞り込み</label>
+            <select id="savedMonthFilter">
+              <option value="all">すべての月</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-bottom: 12px;">
+          <button type="button" class="btn-secondary" id="exportJsonBtn">JSON書き出し</button>
+          <button type="button" class="btn-secondary" id="importJsonBtn">JSON読み込み</button>
+          <input type="file" id="importFileInput" accept="application/json" style="display: none;" />
+        </div>
+        <div id="savedList"></div>
+      </section>
+    </div>
   </div>
 
   <script>
     const STORAGE_KEY = "ekimemo_score_calc_v1";
     const DRAFT_KEY = "ekimemo_score_calc_draft_v1";
 
+    function getDefaultMonth() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function createDefaultExpBuffs() {
+      return [
+        { name: "土日等", pct: 150, enabled: true },
+        { name: "定期券", pct: 20, enabled: true },
+        { name: "フィルム", pct: 32, enabled: true },
+      ];
+    }
+
+    function migrateExpBuffs(state) {
+      if (Array.isArray(state.expBuffs)) {
+        return state.expBuffs.map((b) => ({
+          name: b.name ?? "",
+          pct: Number.isFinite(Number(b.pct)) ? Number(b.pct) : 0,
+          enabled: b.enabled !== undefined ? Boolean(b.enabled) : true,
+        }));
+      }
+      const list = [];
+      if ("expWeekendOn" in state || "expWeekendPct" in state) {
+        list.push({ name: "土日等", pct: Number(state.expWeekendPct ?? 150), enabled: state.expWeekendOn !== false });
+      }
+      if ("expPassOn" in state || "expPassPct" in state) {
+        list.push({ name: "定期券", pct: Number(state.expPassPct ?? 20), enabled: state.expPassOn !== false });
+      }
+      if ("expFilmOn" in state || "expFilmPct" in state) {
+        list.push({ name: "フィルム", pct: Number(state.expFilmPct ?? 32), enabled: state.expFilmOn !== false });
+      }
+      if (Array.isArray(state.expSkills)) {
+        state.expSkills.forEach((s) => {
+          list.push({ name: s.name ?? "", pct: Number(s.pct ?? 0), enabled: true });
+        });
+      }
+      return list.length ? list : createDefaultExpBuffs();
+    }
+
     let scoreSkills = [{ name: "スコアUP例", pct: 0 }];
-    let expSkills = [{ name: "経験値UP例", pct: 0 }];
+    let expBuffs = createDefaultExpBuffs();
     let savedStations = [];
+    let currentPage = "calc";
 
     const el = (id) => document.getElementById(id);
 
@@ -652,6 +839,96 @@
       });
     }
 
+    function renderExpBuffList() {
+      const wrap = el("expBuffsList");
+      wrap.innerHTML = "";
+      if (!expBuffs.length) {
+        wrap.innerHTML = `<div class="hint" style="margin-bottom: 8px;">経験値バフがありません。「＋ 経験値バフを追加」から追加できます。</div>`;
+        return;
+      }
+      expBuffs.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "buff-row" + (item.enabled ? "" : " is-off");
+
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = Boolean(item.enabled);
+        chk.title = "ON / OFF";
+        chk.addEventListener("change", () => {
+          item.enabled = chk.checked;
+          row.classList.toggle("is-off", !item.enabled);
+          calculate();
+        });
+
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.placeholder = "例：土日 / 定期券 / キャラ名";
+        nameInput.value = item.name;
+        nameInput.addEventListener("input", () => {
+          item.name = nameInput.value;
+          calculate();
+        });
+
+        const pctInput = document.createElement("input");
+        pctInput.type = "number";
+        pctInput.step = "0.1";
+        pctInput.placeholder = "%";
+        pctInput.value = item.pct;
+        pctInput.addEventListener("input", () => {
+          item.pct = parseFloat(pctInput.value) || 0;
+          calculate();
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger";
+        delBtn.textContent = "削除";
+        delBtn.addEventListener("click", () => {
+          expBuffs.splice(idx, 1);
+          renderExpBuffList();
+          calculate();
+        });
+
+        row.appendChild(chk);
+        row.appendChild(nameInput);
+        row.appendChild(pctInput);
+        row.appendChild(delBtn);
+        wrap.appendChild(row);
+      });
+    }
+
+    function computeBaseHourly(entry) {
+      const a = entry.aMode === "monthly"
+        ? Math.max(0, (Number(entry.month1) || 0) + (Number(entry.month2) || 0) + (Number(entry.month3) || 0))
+        : Math.max(0, Number(entry.visitorsTotal) || 0);
+      const platforms = Math.max(1, Number(entry.platformCount) || 1);
+      const accessCount = Math.max(0, Number(entry.accessCount) || 0);
+      const accessScore = Math.min(accessCount, 1000) * 2;
+      if (a <= 0) return accessScore;
+      const lnTerm = 6 * Math.log(a) + 6.5;
+      const tier = Math.floor(a / 60) + 1;
+      return (lnTerm * tier) / platforms + accessScore;
+    }
+
+    function showPage(page) {
+      currentPage = page === "saved" ? "saved" : "calc";
+      const isSaved = currentPage === "saved";
+      el("pageCalc").style.display = isSaved ? "none" : "block";
+      el("pageSaved").style.display = isSaved ? "block" : "none";
+      el("tabCalcBtn").classList.toggle("active", !isSaved);
+      el("tabSavedBtn").classList.toggle("active", isSaved);
+      el("tabCalcBtn").setAttribute("aria-selected", String(!isSaved));
+      el("tabSavedBtn").setAttribute("aria-selected", String(isSaved));
+      if (isSaved) {
+        renderSavedList();
+      }
+      const hash = isSaved ? "#saved" : "#calc";
+      if (location.hash !== hash) {
+        history.replaceState(null, "", hash);
+      }
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+
     function calcMultiplier(pcts, mode) {
       if (mode === "mul") {
         return pcts.reduce((acc, p) => acc * (1 + p / 100), 1);
@@ -674,6 +951,7 @@
     function getCurrentState() {
       return {
         stationName: el("stationName").value.trim(),
+        targetMonth: el("targetMonth").value || getDefaultMonth(),
         platformCount: Math.max(1, num("platformCount") || 1),
         aMode: getAMode(),
         visitorsTotal: num("visitorsTotal"),
@@ -694,20 +972,15 @@
         scoreSkills: scoreSkills.map((s) => ({ name: s.name, pct: s.pct })),
         kirakishoLv: el("kirakishoLv").value,
         expToScoreRatio: Math.max(0, num("expToScoreRatio")),
-        expWeekendOn: el("expWeekendOn").checked,
-        expWeekendPct: num("expWeekendPct"),
-        expPassOn: el("expPassOn").checked,
-        expPassPct: num("expPassPct"),
-        expFilmOn: el("expFilmOn").checked,
-        expFilmPct: num("expFilmPct"),
         expStackMode: el("expStackMode").value,
-        expSkills: expSkills.map((s) => ({ name: s.name, pct: s.pct })),
+        expBuffs: expBuffs.map((b) => ({ name: b.name, pct: b.pct, enabled: Boolean(b.enabled) })),
         applyScoreUpToExp: el("applyScoreUpToExp").checked,
       };
     }
 
     function applyState(state) {
       el("stationName").value = state.stationName ?? "";
+      el("targetMonth").value = state.targetMonth || getDefaultMonth();
       el("platformCount").value = state.platformCount ?? 1;
       const mode = state.aMode === "monthly" ? "monthly" : "total";
       document.querySelector(`input[name="aMode"][value="${mode}"]`).checked = true;
@@ -733,18 +1006,12 @@
       scoreSkills = Array.isArray(state.scoreSkills) ? state.scoreSkills.map((s) => ({ ...s })) : [];
       el("kirakishoLv").value = state.kirakishoLv ?? "0.25";
       el("expToScoreRatio").value = state.expToScoreRatio ?? 0.25;
-      el("expWeekendOn").checked = state.expWeekendOn !== undefined ? Boolean(state.expWeekendOn) : true;
-      el("expWeekendPct").value = state.expWeekendPct ?? 150;
-      el("expPassOn").checked = state.expPassOn !== undefined ? Boolean(state.expPassOn) : true;
-      el("expPassPct").value = state.expPassPct ?? 20;
-      el("expFilmOn").checked = state.expFilmOn !== undefined ? Boolean(state.expFilmOn) : true;
-      el("expFilmPct").value = state.expFilmPct ?? 32;
       el("expStackMode").value = state.expStackMode ?? "add";
-      expSkills = Array.isArray(state.expSkills) ? state.expSkills.map((s) => ({ ...s })) : [];
+      expBuffs = migrateExpBuffs(state);
       el("applyScoreUpToExp").checked = Boolean(state.applyScoreUpToExp);
 
       renderSkillList("scoreSkillsList", scoreSkills, calculate);
-      renderSkillList("expSkillsList", expSkills, calculate);
+      renderExpBuffList();
       calculate();
     }
 
@@ -801,13 +1068,8 @@
       const baseExp = rawStationScore;
       el("baseExp").value = Math.round(baseExp * 10) / 10;
 
-      // 獲得経験値 = S × 属性一致(1+match%) × (1 + 土日% + 定期券% + フィルム% + 経験値スキル%) ※加算
-      const expPcts = [
-        el("expWeekendOn").checked ? num("expWeekendPct") : 0,
-        el("expPassOn").checked ? num("expPassPct") : 0,
-        el("expFilmOn").checked ? num("expFilmPct") : 0,
-        ...expSkills.map((s) => s.pct),
-      ];
+      // 獲得経験値 = S × 属性一致(1+match%) × (1 + 有効な経験値バフ%) ※加算
+      const expPcts = expBuffs.filter((b) => b.enabled).map((b) => b.pct);
       const expMult = calcMultiplier(expPcts, el("expStackMode").value);
       const totalExp = baseExp * attrMult * expMult;
       const expRatio = Math.max(0, num("expToScoreRatio"));
@@ -852,8 +1114,8 @@
         ["素の駅リンクスコア (S) / 基礎経験値", `${fmt(rawStationScore, 1)}`],
         ["スコアUP倍率（VU＋スキル）", `×${scoreMult.toFixed(3)}`],
         ["link score（S × スコアUP）", `${fmt(linkScore, 1)} pt`],
-        ["match bonus（属性一致 +15%）", `${fmt(matchBonus, 1)} pt`],
-        ["経験値UP倍率（イベント＋スキル）", `×${expMult.toFixed(3)}（属性一致 ×${attrMult.toFixed(2)}）`],
+        [`match bonus（属性一致 +${effectiveMatchBonusPct}%）`, `${fmt(matchBonus, 1)} pt`],
+        ["経験値UP倍率（有効バフ合計）", `×${expMult.toFixed(3)}（属性一致 ×${attrMult.toFixed(2)}）`],
         ["補正後の獲得経験値", `${fmt(totalExp, 1)} exp`],
         ["exp bonus（経験値→スコア変換）", `${fmt(expConvertedScore, 1)} pt`],
         ["合計予想スコア (total score)", `${fmt(totalScore, 1)} pt`],
@@ -868,44 +1130,131 @@
       } catch (_) {}
     }
 
+    function updateMonthFilterOptions() {
+      const sel = el("savedMonthFilter");
+      const prev = sel.value || "all";
+      const months = Array.from(
+        new Set(savedStations.map((e) => e.targetMonth || "未設定"))
+      ).sort((a, b) => {
+        if (a === "未設定") return 1;
+        if (b === "未設定") return -1;
+        return b.localeCompare(a);
+      });
+      sel.innerHTML = `<option value="all">すべての月</option>`;
+      months.forEach((m) => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        sel.appendChild(opt);
+      });
+      if (months.includes(prev) || prev === "all") {
+        sel.value = prev;
+      } else {
+        sel.value = "all";
+      }
+    }
+
     function renderSavedList() {
+      el("savedCountBadge").textContent = savedStations.length;
+      updateMonthFilterOptions();
+
       const wrap = el("savedList");
       if (!savedStations.length) {
-        wrap.innerHTML = `<div class="hint">まだ保存された駅はありません。「現在の設定を保存」を押すとここに一覧表示されます。</div>`;
+        wrap.innerHTML = `<div class="hint">まだ保存された駅はありません。「計算」ページで「現在の設定を保存」を押すとここに一覧表示されます。</div>`;
         return;
       }
+
+      const sortMode = el("savedSortMode").value;
+      const monthFilter = el("savedMonthFilter").value;
+
+      let items = savedStations.map((entry, originalIdx) => ({ entry, originalIdx }));
+      if (monthFilter !== "all") {
+        items = items.filter(({ entry }) => (entry.targetMonth || "未設定") === monthFilter);
+      }
+
+      if (!items.length) {
+        wrap.innerHTML = `<div class="hint">該当する月のデータはありません。</div>`;
+        return;
+      }
+
+      items.sort((a, b) => {
+        const ea = a.entry;
+        const eb = b.entry;
+        if (sortMode === "monthDesc") {
+          const ma = ea.targetMonth || "";
+          const mb = eb.targetMonth || "";
+          if (ma !== mb) return mb.localeCompare(ma);
+          return (ea.stationName || "").localeCompare(eb.stationName || "", "ja");
+        }
+        if (sortMode === "monthAsc") {
+          const ma = ea.targetMonth || "9999-99";
+          const mb = eb.targetMonth || "9999-99";
+          if (ma !== mb) return ma.localeCompare(mb);
+          return (ea.stationName || "").localeCompare(eb.stationName || "", "ja");
+        }
+        if (sortMode === "stationAsc") {
+          const na = ea.stationName || "んんん";
+          const nb = eb.stationName || "んんん";
+          const cmp = na.localeCompare(nb, "ja");
+          if (cmp !== 0) return cmp;
+          return (eb.targetMonth || "").localeCompare(ea.targetMonth || "");
+        }
+        if (sortMode === "hourlyDesc") {
+          return computeBaseHourly(eb) - computeBaseHourly(ea);
+        }
+        return (eb.savedAt || 0) - (ea.savedAt || 0) || a.originalIdx - b.originalIdx;
+      });
+
       wrap.innerHTML = "";
-      savedStations.forEach((entry, idx) => {
+      let lastGroup = null;
+      const showMonthGroup = sortMode === "monthDesc" || sortMode === "monthAsc";
+
+      items.forEach(({ entry, originalIdx }) => {
+        const mLabel = entry.targetMonth || "未設定";
+        if (showMonthGroup && mLabel !== lastGroup) {
+          const gh = document.createElement("div");
+          gh.className = "saved-group-header";
+          gh.textContent = mLabel;
+          wrap.appendChild(gh);
+          lastGroup = mLabel;
+        }
+
         const div = document.createElement("div");
         div.className = "saved-item";
 
         const info = document.createElement("div");
         info.className = "saved-item-info";
-        const name = entry.stationName || `無題の駅 #${idx + 1}`;
+        const name = entry.stationName || `無題の駅 #${originalIdx + 1}`;
         const aVal = entry.aMode === "monthly"
-          ? (entry.month1 || 0) + (entry.month2 || 0) + (entry.month3 || 0)
-          : entry.visitorsTotal || 0;
+          ? (Number(entry.month1) || 0) + (Number(entry.month2) || 0) + (Number(entry.month3) || 0)
+          : Number(entry.visitorsTotal) || 0;
+        const hourly = computeBaseHourly(entry);
+        const hStr = `${entry.hours || 0}h${entry.minutes || 0}m${entry.seconds || 0}s`;
         info.innerHTML = `
           <div class="saved-item-title">${name}</div>
-          <div class="saved-item-meta">a=${aVal} / ホーム${entry.platformCount} / ${entry.hours}h</div>
+          <div class="saved-item-meta">${mLabel} / a=${aVal} / ホーム${entry.platformCount} / ${hStr} / 素時給 ${fmt(hourly, 0)}</div>
         `;
 
         const btns = document.createElement("div");
         btns.style.display = "flex";
         btns.style.gap = "6px";
+        btns.style.flexShrink = "0";
 
         const loadBtn = document.createElement("button");
         loadBtn.type = "button";
         loadBtn.className = "btn-primary";
         loadBtn.textContent = "読込";
-        loadBtn.addEventListener("click", () => applyState(entry));
+        loadBtn.addEventListener("click", () => {
+          applyState(entry);
+          showPage("calc");
+        });
 
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "btn-danger";
         delBtn.textContent = "削除";
         delBtn.addEventListener("click", () => {
-          savedStations.splice(idx, 1);
+          savedStations.splice(originalIdx, 1);
           persistSaved();
           renderSavedList();
         });
@@ -954,11 +1303,10 @@
     });
 
     [
-      "stationName", "platformCount", "visitorsTotal", "month1", "month2", "month3",
+      "stationName", "targetMonth", "platformCount", "visitorsTotal", "month1", "month2", "month3",
       "hours", "minutes", "seconds", "accessCount", "attributeMatch", "matchBonusPct",
       "memePerStation", "vuEnabled", "vuScoreUp", "scoreStackMode",
-      "expToScoreRatio", "expWeekendOn", "expWeekendPct", "expPassOn", "expPassPct",
-      "expFilmOn", "expFilmPct", "expStackMode", "applyScoreUpToExp",
+      "expToScoreRatio", "expStackMode", "applyScoreUpToExp",
     ].forEach((id) => {
       el(id).addEventListener("input", calculate);
       el(id).addEventListener("change", calculate);
@@ -970,17 +1318,30 @@
       calculate();
     });
 
-    el("addExpSkillBtn").addEventListener("click", () => {
-      expSkills.push({ name: "", pct: 0 });
-      renderSkillList("expSkillsList", expSkills, calculate);
+    el("addExpBuffBtn").addEventListener("click", () => {
+      expBuffs.push({ name: "", pct: 0, enabled: true });
+      renderExpBuffList();
       calculate();
     });
 
+    el("tabCalcBtn").addEventListener("click", () => showPage("calc"));
+    el("tabSavedBtn").addEventListener("click", () => showPage("saved"));
+    el("goSavedBtn").addEventListener("click", () => showPage("saved"));
+    el("backCalcBtn").addEventListener("click", () => showPage("calc"));
+    el("savedSortMode").addEventListener("change", renderSavedList);
+    el("savedMonthFilter").addEventListener("change", renderSavedList);
+
     el("saveStationBtn").addEventListener("click", () => {
       const state = getCurrentState();
+      state.savedAt = Date.now();
       savedStations.unshift(state);
       persistSaved();
       renderSavedList();
+      const toast = el("saveToast");
+      toast.textContent = "保存しました！";
+      setTimeout(() => {
+        if (toast.textContent === "保存しました！") toast.textContent = "";
+      }, 2000);
     });
 
     el("exportJsonBtn").addEventListener("click", () => {
@@ -1016,7 +1377,192 @@
       reader.readAsText(file);
     });
 
+    // OCR (Screenshot auto-fill)
+    async function loadOcrImage(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+
+    function preprocessOcrImage(img) {
+      const canvas = el("ocrWorkCanvas");
+      const maxWidth = 2000;
+      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const th = Number(el("ocrThreshold").value) || 200;
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        let v;
+        if (gray >= th) {
+          v = 255;
+        } else {
+          v = Math.max(0, Math.round((gray / th) * 140));
+          if (gray < th - 25) v = 0;
+        }
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      return canvas;
+    }
+
+    function parseOcrText(text) {
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+      // ホーム数 (例: 1-4, 1-8)。見つからなければデフォルト1
+      let platforms = 1;
+      for (const l of lines) {
+        const m = l.match(/(?:^|\s)1\s*[-–—]\s*(\d{1,2})(?:\s|$)/);
+        if (m) {
+          platforms = Number(m[1]);
+          break;
+        }
+      }
+
+      const lineNums = lines.map((line) => {
+        const cleaned = line.replace(/[Oo〇ロ]/g, "0");
+        const matches = cleaned.match(/\d{1,3}(?:,\d{3})+|\d+/g) || [];
+        return {
+          line,
+          tokens: matches.map((raw) => ({ raw, val: Number(raw.replace(/,/g, "")) })),
+        };
+      });
+
+      const lineBest = lineNums.map((ln, idx) => {
+        if (!ln.tokens.length) return null;
+        const candidates = ln.tokens.length >= 2 ? ln.tokens.slice(1) : ln.tokens;
+        const best = candidates.reduce((a, b) => (b.val > a.val ? b : a));
+        return { idx, best, tokenCount: ln.tokens.length };
+      }).filter(Boolean);
+
+      let totalAccess = null;
+      let totalVisitors = null;
+      let tvLineIdx = -1;
+
+      const bigLines = lineBest.filter((x) => x.best.raw.includes(",") || x.best.val >= 1000);
+      if (bigLines.length >= 1) {
+        const tvObj = bigLines.reduce((a, b) => (b.best.val >= a.best.val ? b : a));
+        totalVisitors = tvObj.best.val;
+        tvLineIdx = tvObj.idx;
+
+        const above = bigLines.filter((x) => x.idx < tvLineIdx);
+        if (above.length >= 1) {
+          const commaAbove = above.filter((x) => x.best.raw.includes(","));
+          const accObj = commaAbove.length >= 1
+            ? commaAbove[0]
+            : above.reduce((a, b) => (b.best.val > a.best.val ? b : a));
+          totalAccess = accObj.best.val;
+        }
+      }
+
+      const monthly = [];
+      if (tvLineIdx >= 0) {
+        for (let i = tvLineIdx + 1; i < lineNums.length && monthly.length < 4; i++) {
+          const tokens = lineNums[i].tokens;
+          if (!tokens.length) continue;
+          const valueTokens = tokens.length >= 2 ? tokens.slice(1) : tokens;
+          const commaToken = valueTokens.find((t) => t.raw.includes(","));
+          const best = commaToken || valueTokens.reduce((a, b) => (b.val > a.val ? b : a));
+          if (best && Number.isFinite(best.val) && best.val >= 10) {
+            monthly.push(best.val);
+          }
+        }
+      }
+
+      return { platforms, totalAccess, totalVisitors, monthly };
+    }
+
+    el("ocrPickBtn").addEventListener("click", () => {
+      if (typeof Tesseract === "undefined") {
+        el("ocrStatus").textContent = "OCRライブラリを読み込めませんでした。オンライン状態で再読み込みしてください。";
+        return;
+      }
+      el("ocrFileInput").click();
+    });
+
+    el("ocrFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      e.target.value = "";
+
+      if (typeof Tesseract === "undefined") {
+        el("ocrStatus").textContent = "OCRライブラリを読み込めませんでした。オンライン状態で再読み込みしてください。";
+        return;
+      }
+
+      const btn = el("ocrPickBtn");
+      const status = el("ocrStatus");
+      const prog = el("ocrProgress");
+      btn.disabled = true;
+      prog.style.display = "block";
+      prog.value = 0;
+      status.textContent = "画像を解析中...";
+
+      const url = URL.createObjectURL(file);
+      const t0 = performance.now();
+      try {
+        const img = await loadOcrImage(url);
+        const target = el("ocrPreprocess").checked ? preprocessOcrImage(img) : url;
+
+        const worker = await Tesseract.createWorker("eng", 1, {
+          logger: (m) => {
+            if (m.status) {
+              const pct = Math.round((m.progress || 0) * 100);
+              status.textContent = `${m.status} (${pct}%)`;
+              prog.value = pct;
+            }
+          },
+        });
+        await worker.setParameters({ tessedit_char_whitelist: "0123456789,-:./ " });
+        const { data } = await worker.recognize(target);
+        await worker.terminate();
+
+        const parsed = parseOcrText(data.text || "");
+        el("platformCount").value = parsed.platforms;
+        if (parsed.totalAccess !== null) {
+          el("accessCount").value = parsed.totalAccess;
+        }
+
+        const sec = ((performance.now() - t0) / 1000).toFixed(1);
+        prog.value = 100;
+
+        if (parsed.monthly.length >= 4) {
+          document.querySelector('input[name="aMode"][value="monthly"]').checked = true;
+          toggleAModeUI();
+          el("month1").value = parsed.monthly[1];
+          el("month2").value = parsed.monthly[2];
+          el("month3").value = parsed.monthly[3];
+          calculate();
+          status.textContent =
+            `完了(${sec}秒): ホーム${parsed.platforms}` +
+            (parsed.totalAccess !== null ? ` / アクセス${parsed.totalAccess.toLocaleString("ja-JP")}` : "") +
+            ` / 3ヶ月=${parsed.monthly[1].toLocaleString("ja-JP")}・${parsed.monthly[2].toLocaleString("ja-JP")}・${parsed.monthly[3].toLocaleString("ja-JP")}（今月${parsed.monthly[0].toLocaleString("ja-JP")}は除外）`;
+        } else {
+          calculate();
+          status.textContent =
+            `完了(${sec}秒): ホーム${parsed.platforms}` +
+            (parsed.totalAccess !== null ? ` / アクセス${parsed.totalAccess.toLocaleString("ja-JP")}` : "") +
+            ` / 月次人数を4行取得できませんでした（しきい値を調整してお試しください）`;
+        }
+      } catch (err) {
+        console.error(err);
+        status.textContent = `読み取りエラー: ${err.message || err}`;
+      } finally {
+        URL.revokeObjectURL(url);
+        btn.disabled = false;
+      }
+    });
+
     // Init
+    el("targetMonth").value = getDefaultMonth();
     try {
       const rawSaved = localStorage.getItem(STORAGE_KEY);
       if (rawSaved) savedStations = JSON.parse(rawSaved) || [];
@@ -1028,16 +1574,22 @@
         applyState(JSON.parse(rawDraft));
       } else {
         renderSkillList("scoreSkillsList", scoreSkills, calculate);
-        renderSkillList("expSkillsList", expSkills, calculate);
+        renderExpBuffList();
         calculate();
       }
     } catch (_) {
       renderSkillList("scoreSkillsList", scoreSkills, calculate);
-      renderSkillList("expSkillsList", expSkills, calculate);
+      renderExpBuffList();
       calculate();
     }
 
     renderSavedList();
+    if (location.hash === "#saved") {
+      showPage("saved");
+    }
+    window.addEventListener("hashchange", () => {
+      showPage(location.hash === "#saved" ? "saved" : "calc");
+    });
 
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", () => {
